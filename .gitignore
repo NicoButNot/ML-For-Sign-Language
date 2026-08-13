@@ -1,0 +1,23 @@
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Trained model weights + MediaPipe model (large binaries, regenerable)
+asl_model.pkl
+asl_model.pt
+hand_landmarker.task
+
+# Downloaded datasets + generated bundles
+*.zip
+sign_language_trainer_full/
+downloads/
+
+# User-specific recordings and settings
+my_folder.csv
+network_settings.json
+sample_report.html
