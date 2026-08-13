@@ -1,25 +1,25 @@
 # ==============================================================
-#  SIGN LANGUAGE TRAINER — all in one cell
-#  -----------------------------------------
-#  Same MediaPipe detection as the Hand Landmark Studio, but now
-#  the app can LEARN. When you run this cell a menu appears:
+#  SIGN LANGUAGE TRAINER — the app
+#  --------------------------------
+#  Same MediaPipe hand detection as the basic landmark notebook,
+#  but this one can LEARN. A menu drives everything:
 #
-#    🎥 Record my signs      -> webcam photos per sign, saved as
-#                               a dataset file (my_signs.csv)
-#    🧠 Train on my signs    -> trains an MLP on your recordings
-#    📁 Train on my folder   -> point at a folder of photos where
-#                               each subfolder is one sign (A/, 1/,
-#                               hello/) and train on all of it
-#    📚 Train on Kaggle A-Z  -> downloads the ASL alphabet dataset
-#                               (raw hand photos, A–Y) and trains
-#                               on that instead
-#    🎛️ Network settings    -> change the hidden layers / neurons
-#                               from a form (no code editing)
-#    📥 Download my model   -> save asl_model.pkl to your computer
-#    📦 Export as .pt       -> save a PyTorch copy (run_asl_model.py)
-#    💬 Live interpreter     -> sign letters; each letter is added
-#                               to your sentence once it stays the
-#                               same a few frames in a row
+#    Record my signs       -> webcam photos per sign, saved as a
+#                             dataset file (my_signs.csv)
+#    Train on my signs     -> trains an MLP on your recordings
+#    Train on a folder     -> point at a folder of photos where
+#                             each subfolder is one sign (A/, 1/,
+#                             hello/) and train on all of it
+#    Train on Kaggle A-Z   -> downloads the ASL alphabet dataset
+#                             (raw hand photos, A–Y) and trains
+#                             on that instead
+#    Network settings      -> change the hidden layers / neurons
+#                             from a form (no code editing)
+#    Download my model     -> save asl_model.pkl to your computer
+#    Export as .pt         -> save a PyTorch copy (run_asl_model.py)
+#    Live interpreter      -> sign letters; each one is added to
+#                             the sentence once it stays the same
+#                             a few frames in a row
 #
 #  Every training run also prints:
 #    - test accuracy + per-sign report
@@ -28,14 +28,8 @@
 #    - a small experiment showing how the "hold steady" threshold
 #      changes what gets committed
 #
-#  HOW TO USE:
-#  Run the SETUP cell once (installs + downloads the model):
-#
-#    !pip install -q mediapipe opencv-python-headless kagglehub
-#    !wget -q -O hand_landmarker.task \
-#      https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
-#
-#  Then run THIS cell -> the menu appears. Click what you want.
+#  This module is meant to be launched by run_trainer_locally.py,
+#  which serves a browser UI and streams webcam frames back here.
 # ==============================================================
 
 # ==============================================================
@@ -90,14 +84,14 @@ MAX_ITER = 300              # max training epochs (more = longer, can help)
 LEARNING_RATE = 0.001       # optimizer step size (0.001 is a safe default)
 AUTO_DOWNLOAD_MODEL = True  # after training, save a copy of the model to your computer
 
-# Where the 🎛️ Network settings form saves its choices, so they survive
-# re-running this cell (and even a runtime restart).
+# Where the Network settings form saves its choices, so they survive
+# re-running the app (and even a runtime restart).
 SETTINGS_FILE = "network_settings.json"
 
 
 def _load_saved_settings():
-    """If you saved settings from the 🎛️ form, use them instead of the
-    defaults above. This runs every time the cell runs, so your choice
+    """If you saved settings from the settings form, use them instead of the
+    defaults above. This runs every time the app runs, so your choice
     is never lost when you re-run or restart."""
     global HIDDEN_LAYERS, MAX_ITER, LEARNING_RATE
     if not os.path.exists(SETTINGS_FILE):
@@ -124,10 +118,9 @@ _load_saved_settings()
 # ==============================================================
 #  PART 1 — MAKE SURE THE MEDIAPIPE MODEL IS AROUND (cached)
 #  ---------------------------------------------
-#  hand_landmarker.task is MediaPipe's hand-finding model. The
-#  SETUP cell normally downloads it — but if it's missing (fresh
-#  session) we grab it ourselves, once. After that it's cached
-#  here and every re-run just reuses it (no re-download).
+#  hand_landmarker.task is MediaPipe's hand-finding model. If it's
+#  missing (a fresh checkout) we grab it ourselves, once. After that
+#  it's cached here and every re-run just reuses it (no re-download).
 # ==============================================================
 MODEL_FILE_TASK = "hand_landmarker.task"
 TASK_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/"
@@ -137,18 +130,18 @@ TASK_MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/"
 
 def ensure_hand_model():
     """Make sure hand_landmarker.task exists. Downloads it only once,
-    then reuses the cached file on every re-run of this cell."""
+    then reuses the cached file on every run."""
     if os.path.exists(MODEL_FILE_TASK) and os.path.getsize(MODEL_FILE_TASK) > 0:
-        print(f"✅ MediaPipe model cached ({MODEL_FILE_TASK}) — reusing it.")
+        print(f"MediaPipe model cached ({MODEL_FILE_TASK}) — reusing it.")
         return
-    print("⬇️ Downloading the MediaPipe hand model (only needed once)...")
+    print("Downloading the MediaPipe hand model (only needed once)...")
     try:
         import urllib.request
         urllib.request.urlretrieve(TASK_MODEL_URL, MODEL_FILE_TASK)
-        print(f"✅ Downloaded → {MODEL_FILE_TASK} (cached for later runs)")
+        print(f"Downloaded → {MODEL_FILE_TASK} (cached for later runs)")
     except Exception as error:
         print("Couldn't download the MediaPipe hand model:", error)
-        print("Check your internet connection, then re-run this cell.")
+        print("Check your internet connection, then re-run the app.")
         raise SystemExit(1)  # stop here before anything else breaks
 
 
@@ -366,32 +359,64 @@ def draw_skeleton(image_bgr, raw):
 #  ------------------------------------------------------
 #  The capture UI, menu, and settings form build their elements with
 #  inline styles (light backgrounds, dark text) for light mode. This
-#  stylesheet flips them to a dark palette automatically when Colab
-#  is in dark mode — `!important` beats the inline styles.
+#  stylesheet flips them to a dark palette automatically in dark mode
+#  — `!important` beats the inline styles.
 # ==============================================================
 UI_DARK_CSS = """
-.sl-ui{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;}
-@media (prefers-color-scheme: dark){
-  .sl-ui{background:#211c15;color:#e9e3d6;border-radius:10px;padding:12px;}
-  .sl-ui div{color:#e9e3d6 !important;}
-  .sl-ui input,.sl-ui select{background:#171310 !important;color:#e9e3d6 !important;
-    border-color:#3a342a !important;}
-  .sl-ui button:not(.sl-primary){background:#2b251d !important;color:#e9e3d6 !important;
-    border-color:#3a342a !important;}
-  .slapp{background:#241f18 !important;color:#e9e3d6 !important;border-color:#3a342a !important;}
-  .slapp .t{color:#a79c89 !important;}
-  .slapp .ch{background:#2b251d !important;border-color:#3a342a !important;color:#e9e3d6 !important;}
-  .slapp .pill{background:#2b251d !important;border-color:#3a342a !important;color:#e9e3d6 !important;}
-  .slapp .dot{background:#3a342a !important;}
-  .slapp .ta{background:#171310 !important;color:#e9e3d6 !important;border-color:#3a342a !important;}
-}
+.sl-ui{font-family:var(--font);color:var(--text);}
+.sl-ui *{box-sizing:border-box;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  font-size:13px;font-weight:600;padding:8px 14px;border-radius:var(--radius-sm);
+  cursor:pointer;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text);transition:background .12s,border-color .12s;font-family:var(--font);}
+.btn:hover{background:var(--surface-2);border-color:var(--text-3);}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+.btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);}
+.btn:disabled{opacity:.55;cursor:default;}
+
+/* Form fields */
+.field{width:100%;padding:9px 11px;border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);background:var(--surface);color:var(--text);
+  font-size:13px;font-family:var(--font);transition:border-color .12s,box-shadow .12s;}
+.field:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);}
+.field.mono{font-family:var(--mono);}
+select.field{cursor:pointer;}
+.label{display:block;font-size:11px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--text-2);margin-bottom:6px;}
+.hint{font-size:13px;color:var(--text-2);line-height:1.5;}
+.err{color:var(--danger);background:var(--danger-soft);border:1px solid var(--danger);
+  border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;line-height:1.4;}
+.note{font-size:12px;color:var(--text-2);margin-top:10px;}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+
+/* Menu */
+.menu{max-width:640px;}
+.menu-head{margin-bottom:14px;}
+.menu-head .t{font-size:19px;font-weight:700;letter-spacing:-.02em;color:var(--text);}
+.menu-head .s{font-size:13px;color:var(--text-2);margin-top:3px;}
+.menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+@media (max-width:560px){.menu-grid{grid-template-columns:1fr;}}
+.menu-card{display:flex;align-items:flex-start;gap:12px;padding:14px;text-align:left;
+  border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);
+  cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s;
+  font-family:var(--font);color:var(--text);}
+.menu-card:hover{border-color:var(--accent-border);box-shadow:var(--shadow);transform:translateY(-1px);}
+.menu-card:active{transform:translateY(0);box-shadow:var(--shadow-sm);}
+.menu-card:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+.menu-card .ic{flex-shrink:0;width:36px;height:36px;border-radius:9px;display:grid;
+  place-items:center;background:var(--accent-soft);color:var(--accent);}
+.menu-card .ic svg{width:18px;height:18px;}
+.menu-card .l{font-size:13.5px;font-weight:600;color:var(--text);line-height:1.3;}
+.menu-card .d{font-size:12px;color:var(--text-2);margin-top:3px;line-height:1.45;}
 """
 
 
 # ==============================================================
 #  PART 7 — THE CAPTURE UI (our "frontend")
 #  ----------------------------------------
-#  Colab runs JavaScript inside a sandboxed web page, so the
+#  The UI runs JavaScript inside a sandboxed web page, so the
 #  camera needs special permission. To avoid showing nothing when
 #  the camera is blocked we:
 #    - show the buttons IMMEDIATELY
@@ -410,26 +435,24 @@ function captureUI() {
         // Build the UI (hint, buttons, video area, file picker, error box)
         const wrap = document.createElement('div');
         wrap.className = 'sl-ui';
-        wrap.style.cssText = 'font-family:system-ui,sans-serif;max-width:560px;';
+        wrap.style.cssText = 'max-width:560px;';
         const hint = document.createElement('div');
         hint.textContent = __TITLE__;
-        hint.style.cssText = 'font-size:13px;color:#333;margin-bottom:8px;';
+        hint.className = 'hint';
+        hint.style.cssText = 'margin-bottom:10px;';
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;';
+        row.className = 'row';
         const btnCam = document.createElement('button');
         btnCam.textContent = 'Start camera';
-        btnCam.style.cssText = 'font-size:14px;font-weight:600;padding:8px 16px;border:none;'
-            + 'border-radius:6px;background:#b4512b;color:#fff;cursor:pointer;';
-        btnCam.className = 'sl-primary';  // stays warm in dark mode
+        btnCam.className = 'btn primary';
         const btnFile = document.createElement('button');
         btnFile.textContent = 'Choose a photo';
-        btnFile.style.cssText = 'font-size:14px;font-weight:600;padding:8px 16px;border:1px solid #d9d2c3;'
-            + 'border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
+        btnFile.className = 'btn';
         const errBox = document.createElement('div');
-        errBox.style.cssText = 'display:none;margin-top:8px;font-size:12px;color:#b00020;'
-            + 'background:#fdecea;border:1px solid #f5c6cb;border-radius:8px;padding:8px;';
+        errBox.className = 'err';
+        errBox.style.cssText = 'display:none;margin-top:8px;';
         const video = document.createElement('video');
-        video.style.cssText = 'display:none;max-width:480px;border-radius:10px;margin-top:10px;';
+        video.style.cssText = 'display:none;max-width:480px;width:100%;border-radius:8px;margin-top:10px;';
         video.playsInline = true;
         video.muted = true;
         const fileInput = document.createElement('input');
@@ -443,8 +466,7 @@ function captureUI() {
         for (const b of extra) {
             const btn = document.createElement('button');
             btn.textContent = b.label;
-            btn.style.cssText = 'font-size:14px;font-weight:600;padding:8px 16px;'
-                + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
+            btn.className = 'btn';
             btn.onclick = () => {
                 if (stream) { stream.getVideoTracks()[0].stop(); }
                 wrap.remove();
@@ -481,7 +503,7 @@ function captureUI() {
                 btnCam.textContent = 'Capture frame';
                 errBox.style.display = 'none';
             } catch (err) {
-                // Show a clear message instead of leaving the cell empty
+                // Show a clear message instead of leaving the screen empty
                 errBox.textContent = 'Camera unavailable (' + err.name + '). '
                     + "Use the 'Choose a photo' button below — it always works.";
                 errBox.style.display = 'block';
@@ -537,33 +559,92 @@ def decode_data_url(data_url):
 #  Everything is saved to my_signs.csv.
 # ==============================================================
 UI_CSS = """
-.slapp{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
-  background:#fbf9f5;color:#2b251e;border:1px solid #e7e1d3;border-radius:10px;padding:18px;
+.slapp{font-family:var(--font);background:var(--surface);color:var(--text);
+  border:1px solid var(--border);border-radius:var(--radius);padding:18px;
   max-width:640px;margin:10px 0;}
-.slapp .t{font-size:12px;color:#71695c;margin-top:6px;}
-.slapp .big{font-size:15px;font-weight:700;color:#2b251e;}
-.slapp img.thumb{max-width:420px;width:100%;border-radius:8px;border:1px solid #e7e1d3;margin:8px 0;}
+.slapp .t{font-size:12px;color:var(--text-2);margin-top:6px;}
+.slapp .big{font-size:15px;font-weight:700;color:var(--text);}
+.slapp img.thumb{max-width:420px;width:100%;border-radius:var(--radius-sm);
+  border:1px solid var(--border);margin:8px 0;}
 .slapp .sent{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;}
-.slapp .ch{background:#fff;border:1px solid #d9d2c3;border-radius:6px;
-  padding:4px 12px;font-size:20px;font-weight:700;letter-spacing:2px;color:#2b251e;}
-.slapp .ch.new{background:#e9f2ea;border-color:#b6cfb5;color:#3e7a4e;}
-.slapp .pill{display:inline-block;background:#fff;border:1px solid #d9d2c3;
-  border-radius:6px;padding:3px 10px;font-size:13px;font-weight:600;color:#2b251e;}
-.slapp .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0dacb;margin-left:4px;}
-.slapp .dot.on{background:#b4512b;}
-.slapp .mono{font-family:ui-monospace,Menlo,Consolas,monospace;}
-.slapp .ta{width:100%;background:#fff;color:#2b251e;border:1px solid #d9d2c3;border-radius:6px;
-  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;padding:8px;margin:8px 0;
+.slapp .ch{background:var(--surface-2);border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);padding:4px 12px;font-size:20px;font-weight:700;
+  letter-spacing:2px;color:var(--text);}
+.slapp .ch.new{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent);}
+.slapp .pill{display:inline-block;background:var(--surface-2);border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);padding:3px 10px;font-size:13px;font-weight:600;color:var(--text);}
+.slapp .mono{font-family:var(--mono);}
+.slapp .ta{width:100%;background:var(--surface);color:var(--text);
+  border:1px solid var(--border-strong);border-radius:var(--radius-sm);
+  font-family:var(--mono);font-size:13px;padding:8px;margin:8px 0;
   resize:vertical;box-sizing:border-box;}
-.slapp .cp{background:#b4512b;color:#fff;border:none;
-  border-radius:6px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-top:10px;}
-.slapp .cp:hover{background:#9c4223;}
+.slapp .cp{background:var(--accent);color:#fff;border:none;
+  border-radius:var(--radius-sm);padding:8px 16px;font-size:13px;font-weight:600;
+  cursor:pointer;margin-top:10px;font-family:var(--font);}
+.slapp .cp:hover{background:var(--accent-hover);}
+
+/* Live interpreter — app-style panel */
+.liv{font-family:var(--font);background:var(--surface);border:1px solid var(--border);
+  border-radius:var(--radius);max-width:760px;margin:10px 0;overflow:hidden;
+  box-shadow:var(--shadow);}
+.liv .liv-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:14px 18px;background:var(--surface-2);border-bottom:1px solid var(--border);}
+.liv .t1{font-size:16px;font-weight:800;color:var(--text);letter-spacing:-.02em;}
+.liv .t2{font-size:12px;color:var(--text-2);margin-top:2px;}
+.liv .liv-badge{flex-shrink:0;font-size:11px;font-weight:700;padding:4px 10px;
+  border-radius:999px;background:var(--accent-soft);color:var(--accent);
+  border:1px solid var(--accent-border);white-space:nowrap;}
+.liv .liv-body{display:flex;gap:16px;padding:16px 18px;flex-wrap:wrap;}
+.liv .liv-video{flex:1 1 240px;min-width:240px;}
+.liv .liv-video video{width:100%;border-radius:var(--radius-sm);background:#000;display:none;
+  aspect-ratio:4/3;object-fit:cover;}
+.liv .cam-hint{font-size:11px;color:var(--text-3);margin-top:6px;text-align:center;}
+.liv .liv-panel{flex:1 1 240px;min-width:240px;}
+.liv .liv-bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;
+  border-top:1px solid var(--border);background:var(--surface-2);}
+.liv .liv-btn{font-size:13px;font-weight:600;padding:8px 14px;border-radius:var(--radius-sm);
+  cursor:pointer;border:1px solid var(--border-strong);background:var(--surface);
+  color:var(--text);font-family:var(--font);transition:background .12s,border-color .12s;}
+.liv .liv-btn:hover{background:var(--surface-2);border-color:var(--text-3);}
+.liv .liv-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+.liv .liv-btn.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover);}
+.liv .liv-btn:disabled{opacity:.55;cursor:default;}
+.liv .k{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);}
+.liv .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+.liv .preview{font-family:var(--mono);font-size:13px;color:var(--text-2);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.liv .sent{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;min-height:38px;align-items:center;}
+.liv .ch{background:var(--surface-2);border:1px solid var(--border-strong);
+  border-radius:var(--radius-sm);padding:4px 12px;font-size:22px;font-weight:700;
+  color:var(--text);line-height:1.1;}
+.liv .ch.sp{background:var(--surface-2);color:var(--text-3);font-size:13px;padding:7px 9px;}
+.liv .ch.new{background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent);}
+.liv .empty{font-size:13px;color:var(--text-3);}
+.liv .cur{display:flex;align-items:center;gap:8px;}
+.liv .cur.none{font-size:13px;color:var(--text-3);}
+.liv .cur-sign{font-size:26px;font-weight:800;color:var(--text);line-height:1;}
+.liv .cur-conf{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-soft);
+  border-radius:999px;padding:2px 8px;}
+.liv .steady{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);margin-top:6px;}
+.liv .meter{flex:1;height:5px;border-radius:999px;background:var(--border);overflow:hidden;}
+.liv .meter > i{display:block;height:100%;background:var(--accent);border-radius:999px;
+  transition:width .15s ease;}
+.liv .commit{font-size:12px;font-weight:700;color:var(--accent);margin-top:8px;}
+.liv .commit.del{color:var(--danger);}
+.liv .note{font-size:12px;color:var(--danger);margin-top:8px;}
+.liv .ta{width:100%;background:var(--surface);color:var(--text);
+  border:1px solid var(--border-strong);border-radius:var(--radius-sm);
+  font-family:var(--mono);font-size:14px;padding:8px;margin:8px 0;
+  resize:vertical;box-sizing:border-box;}
+.liv .cp{background:var(--accent);color:#fff;border:none;border-radius:var(--radius-sm);
+  padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--font);}
+.liv .cp:hover{background:var(--accent-hover);}
 """
 
 NO_HAND_HTML = """
 <style>{css}</style>
-<div class="slapp" style="border-color:#d9b6ad">
-  <div class="big" style="color:#a23c2e">No hand detected</div>
+<div class="slapp" style="border-color:var(--danger)">
+  <div class="big" style="color:var(--danger)">No hand detected</div>
   <div class="t">Make sure your hand is clearly in frame, with good lighting,
   palm facing the camera. Then try again.</div>
 </div>""".format(css=UI_CSS)
@@ -627,7 +708,7 @@ def record_signs():
     counts = {}
     for row in rows:
         counts[row[0]] = counts.get(row[0], 0) + 1
-    print(f"✅ Saved {len(rows)} samples → {MY_SIGNS_FILE}  {counts}")
+    print(f"Saved {len(rows)} samples → {MY_SIGNS_FILE}  {counts}")
     print("Next: train on them from the menu ('Train on my signs').")
 
 
@@ -706,18 +787,17 @@ def train_my_folder():
     The subfolder's name becomes the sign's name (A, 1, hello, ...).
 
     Your folder can be:
-      - on YOUR computer  -> press Enter, then upload a ZIP of it
-      - already in Colab  -> type its path (drag it into the files
-        panel first and it appears under /content/)
+      - on YOUR computer  -> type its full path
+      - somewhere else    -> press Enter, then upload a ZIP of it
     """
     print("Each subfolder of your data folder is one sign "
           "(A/, 1/, hello/, ...).")
-    folder = input("Type the folder's path if it's already in Colab — or "
-                   "just press Enter to upload a ZIP from your computer: "
+    folder = input("Type the folder's path on your computer — or just "
+                   "press Enter to upload a ZIP: "
                    ).strip()
 
     if not folder:
-        # The folder is on YOUR computer, not Colab -> upload a ZIP of it
+        # No path typed -> ask the browser for a ZIP of the folder
         print("Upload a ZIP of your folder (right-click the folder on your "
               "computer → 'Compress' / 'Send to > Compressed folder', then "
               "choose the .zip here).")
@@ -834,7 +914,7 @@ def save_rows_to_csv(rows, path="asl_kaggle.csv"):
         writer = csv.writer(f)
         writer.writerow(["label"] + [f"f{i}" for i in range(63)])
         writer.writerows(rows)
-    print(f"💾 Saved → {path}")
+    print(f"Saved → {path}")
 
 
 def print_folder_sample(folder, limit=20):
@@ -914,12 +994,12 @@ def train_kaggle_asl():
 #  PART 10 — TRAIN THE MULTILAYER PERCEPTRON
 #  -----------------------------------------
 #  Inputs:  the 63 normalized numbers.
-#  Layers:  63 → (your HIDDEN_LAYERS from the top of the cell) →
+#  Layers:  63 → (your HIDDEN_LAYERS at the top of this file) →
 #           one output per sign.
 #  A perceptron is just a "weighted vote" per neuron, and an MLP
 #  stacks several layers of them so it can learn tricky shapes.
 #  Tune HIDDEN_LAYERS / MAX_ITER / LEARNING_RATE at the top of
-#  this cell and re-run the menu option to retrain.
+#  this file and re-run the menu option to retrain.
 # ==============================================================
 trained_model = None      # the fitted MLP
 trained_scaler = None     # standardizes the 63 numbers (mean 0, std 1)
@@ -1053,10 +1133,10 @@ def train_mlp(features, labels, source_name):
               f"different signs before training.")
         return
 
-    # Make sure the architecture settings at the top of the cell are sane
+    # Make sure the architecture settings at the top of this file are sane
     if not HIDDEN_LAYERS or any(int(h) < 1 for h in HIDDEN_LAYERS):
         print("HIDDEN_LAYERS must be a list of positive integers, "
-              "e.g. [128, 64]. Fix it at the top of this cell and re-run.")
+              "e.g. [128, 64]. Fix it at the top of this file and re-run.")
         return
 
     # The MLP only speaks numbers, so give every sign its own number.
@@ -1065,7 +1145,7 @@ def train_mlp(features, labels, source_name):
     sign_to_number = {name: i for i, name in enumerate(sign_names)}
     labels = np.array([sign_to_number[label] for label in labels])
 
-    print(f"📦 {source_name}: {len(features)} samples, "
+    print(f"{source_name}: {len(features)} samples, "
           f"{len(sign_names)} signs → {sign_names}")
 
     if MIRROR_AUGMENT:
@@ -1142,25 +1222,25 @@ def train_mlp(features, labels, source_name):
     predictions = model_predict(model, X_test)
     accuracy = accuracy_score(y_test, predictions)
     label = "Test accuracy" if use_holdout else "Training accuracy (optimistic)"
-    print(f"\n✅ {label}: {accuracy:.1%}  ({len(X_test)} samples)")
+    print(f"\n{label}: {accuracy:.1%}  ({len(X_test)} samples)")
 
     # Save so the interpreter can reload it later (or in another run)
     trained_model, trained_scaler, trained_classes = model, scaler, sign_names
     joblib.dump({"model": model, "scaler": scaler, "classes": sign_names},
                 MODEL_FILE)
-    print(f"💾 Saved → {MODEL_FILE} (reloads with load_saved_model())")
+    print(f"Saved → {MODEL_FILE} (reloads with load_saved_model())")
 
     # Also save a copy to your computer, so the trained weights live on
-    # even after Colab forgets this session
+    # after this run
     if AUTO_DOWNLOAD_MODEL:
         try:
             files.download(MODEL_FILE)
-            print("📥 Also sent a copy to your computer (check your "
+            print("Also sent a copy to your computer (check your "
                   "Downloads folder).")
         except Exception:
             print("   (the auto-download didn't start — use the "
-                  "📥 Download my model menu option, or the files panel)")
-        export_torch_model()          # .pt copy + download, for outside Colab
+                  "Download my model menu option, or the files panel)")
+        export_torch_model()          # .pt copy + download, for run_asl_model.py
     else:
         export_torch_model(download=False)  # keep a .pt next to the .pkl anyway
 
@@ -1309,32 +1389,81 @@ def stability_experiment(X_test, y_test, sign_names, thresholds=(1, 2, 3, 4, 5),
 #  comes back STABILITY times in a row — that's the "held steady"
 #  rule. Watch the caption build up word by word.
 # ==============================================================
+def _display_sign(prediction):
+    """Friendlier name for the special signs the model can output."""
+    kind = (prediction or "").strip().upper()
+    return {"SPACE": "space", "NOTHING": "resting",
+            "DEL": "delete", "DELETE": "delete"}.get(kind, prediction)
+
+
+def sign_token(prediction):
+    """What a committed prediction means in the sentence:
+      - SPACE          -> add a real space " "
+      - DEL / DELETE   -> backspace (remove the last sign)
+      - NOTHING        -> ignore (neutral / resting sign)
+      - anything else  -> the letter itself"""
+    kind = (prediction or "").strip().upper()
+    if kind == "SPACE":
+        return " ", "add"
+    if kind in ("DEL", "DELETE"):
+        return None, "backspace"
+    if kind == "NOTHING":
+        return None, "ignore"
+    return prediction, "add"
+
+
+def sentence_text(sentence):
+    """The committed signs as real text — spaces are actual spaces."""
+    return "".join(sentence)
+
+
+def chip_html(token, new=False):
+    """One sentence token as a chip. A real space renders as a visible
+    '␣' so you can see where the gaps are."""
+    glyph = "␣" if token == " " else token
+    cls = "ch sp" if token == " " else "ch"
+    if new:
+        cls += " new"
+    return f'<span class="{cls}">{glyph}</span>'
+
+
 def live_status_html(sentence, prediction, confidence,
                      stable_count, threshold, commit, frames, note=None):
-    """The status card for the LIVE interpreter — a small HTML fragment
-    (no <style>, that's already on the page) refreshed every frame."""
-    chips = ""
-    for i, ch in enumerate(sentence):
-        highlight = (commit is not None and i == len(sentence) - 1)
-        chips += f'<span class="ch {"new" if highlight else ""}">{ch}</span>'
-    dots = "".join(
-        f'<span class="dot {"on" if i < stable_count else ""}"></span>'
-        for i in range(threshold)
+    """The LIVE interpreter's sentence panel — refreshed every frame.
+
+    `commit` is a human label for what just happened: None, the letter,
+    "space", or "backspace"."""
+    just_added = commit not in (None, "backspace")
+    chips = "".join(
+        chip_html(ch, new=(just_added and i == len(sentence) - 1))
+        for i, ch in enumerate(sentence)
     )
+    preview = sentence_text(sentence)
+    pct = min(100, int(stable_count / threshold * 100)) if threshold else 0
     if prediction is None:
-        seeing = '<span class="t">(no prediction yet)</span>'
+        seeing = '<div class="cur none">waiting for a sign…</div>'
     else:
-        seeing = (f'Seeing: <span class="pill">{prediction} · {confidence:.0%}</span>'
-                  f' &nbsp;steady {stable_count}/{threshold} {dots}')
-    commit_line = (f'<div class="t" style="color:#3e7a4e">✓ committed '
-                   f'<b>{commit}</b></div>' if commit else "")
-    note_line = f'<div class="t" style="color:#a23c2e">{note}</div>' if note else ""
-    empty = '<span class="t">(nothing yet — hold a sign steady)</span>'
-    return f"""
-<div class="slapp">
-  <div class="t">Your sentence · {len(sentence)} signs · {frames} frames</div>
+        seeing = (
+            f'<div class="cur"><span class="cur-sign">{_display_sign(prediction)}</span>'
+            f'<span class="cur-conf">{confidence:.0%}</span></div>'
+            f'<div class="steady"><span>steady {stable_count}/{threshold}</span>'
+            f'<div class="meter"><i style="width:{pct}%"></i></div></div>'
+        )
+    if commit is None:
+        commit_line = ""
+    elif commit == "backspace":
+        commit_line = '<div class="commit del">⌫ removed the last sign</div>'
+    elif commit == "space":
+        commit_line = '<div class="commit">✓ added a space</div>'
+    else:
+        commit_line = f'<div class="commit">✓ added <b>{commit}</b></div>'
+    note_line = f'<div class="note">{note}</div>' if note else ""
+    empty = '<div class="empty">Hold a sign steady to add a letter.</div>'
+    return f"""<div class="liv-status">
+  <div class="row"><span class="k">Sentence · {frames} frames</span>
+    <span class="preview">{preview or "—"}</span></div>
   <div class="sent">{chips or empty}</div>
-  <div>{seeing}</div>
+  {seeing}
   {commit_line}
   {note_line}
 </div>"""
@@ -1356,48 +1485,65 @@ def _live_transport():
 #  One function powers the LIVE interpreter. Frames stream from the webcam
 #  automatically (~4 per second) — no clicking. Each frame is sent to
 #  Python, classified, and the status card updates in place. __TRANSPORT__
-#  is swapped for "local" or "colab" when the cell runs.
+#  is swapped for "local" or "colab" when it runs.
 LIVE_JS = r"""
 function liveInterpreter() {
     return new Promise((resolve) => {
         const TRANSPORT = __TRANSPORT__;
         const wrap = document.createElement('div');
-        wrap.className = 'sl-ui';
-        wrap.style.cssText = 'font-family:system-ui,sans-serif;max-width:640px;';
-        const title = document.createElement('div');
-        title.innerHTML = '<b>Live interpreter</b>';
-        title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:4px;';
-        const sub = document.createElement('div');
-        sub.textContent = 'No clicking: frames are checked automatically. A sign '
-            + 'commits once the SAME prediction comes back N times in a row. '
-            + 'Lower your hand to sign the same letter again (the two Ps in "apple").';
-        sub.style.cssText = 'font-size:12px;color:#666;margin-bottom:8px;';
+        wrap.className = 'liv';
+
+        // Header bar: title + live status badge
+        const head = document.createElement('div');
+        head.className = 'liv-head';
+        const ht = document.createElement('div');
+        ht.innerHTML = '<div class="t1">Live interpreter</div>'
+            + '<div class="t2">Hold a sign steady to add it · lower your hand to repeat a letter</div>';
+        const badge = document.createElement('div');
+        badge.className = 'liv-badge';
+        badge.textContent = 'not started';
+        head.append(ht, badge);
+
+        // Body: camera feed on the left, sentence panel on the right
+        const body = document.createElement('div');
+        body.className = 'liv-body';
+
+        const videoCol = document.createElement('div');
+        videoCol.className = 'liv-video';
         const video = document.createElement('video');
-        video.style.cssText = 'display:none;max-width:480px;width:100%;'
-            + 'border-radius:10px;margin-top:6px;background:#000;';
         video.playsInline = true;
         video.muted = true;
+        const camHint = document.createElement('div');
+        camHint.className = 'cam-hint';
+        camHint.textContent = 'Your camera feed appears here.';
+        videoCol.append(video, camHint);
+
+        const panelCol = document.createElement('div');
+        panelCol.className = 'liv-panel';
         const status = document.createElement('div');
-        status.innerHTML = '<div class="t">Start the camera, then hold a sign steady.</div>';
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;';
-        const btnStart = document.createElement('button');
-        btnStart.textContent = 'Start camera';
-        btnStart.className = 'sl-primary';
-        btnStart.style.cssText = 'font-size:14px;font-weight:600;padding:8px 16px;'
-            + 'border:none;border-radius:6px;background:#b4512b;color:#fff;cursor:pointer;';
-        const btnUndo = document.createElement('button');
-        btnUndo.textContent = 'Undo last';
-        btnUndo.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
-        const btnClear = document.createElement('button');
-        btnClear.textContent = 'Clear all';
-        btnClear.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
-        const btnDone = document.createElement('button');
-        btnDone.textContent = 'Finish signing';
-        btnDone.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
+        status.innerHTML = '<div class="empty">Start the camera, then hold a sign steady.</div>';
+        panelCol.append(status);
+
+        body.append(videoCol, panelCol);
+
+        // Control bar
+        const bar = document.createElement('div');
+        bar.className = 'liv-bar';
+        const mk = (text, cls) => {
+            const b = document.createElement('button');
+            b.textContent = text;
+            b.className = 'liv-btn ' + (cls || '');
+            return b;
+        };
+        const btnStart = mk('Start camera', 'primary');
+        const btnUndo = mk('Undo last');
+        const btnClear = mk('Clear all');
+        const btnDone = mk('Finish signing');
+        bar.append(btnStart, btnUndo, btnClear, btnDone);
+
+        wrap.append(head, body, bar);
+        document.body.appendChild(wrap);
+        try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
 
         let stream = null;
         let timer = null;
@@ -1437,14 +1583,18 @@ function liveInterpreter() {
                 stream = await navigator.mediaDevices.getUserMedia({ video: true });
                 video.srcObject = stream;
                 video.style.display = 'block';
+                camHint.textContent = '';
                 await video.play();
-                btnStart.textContent = '● Live — hold your sign';
+                btnStart.textContent = '● Live';
                 btnStart.disabled = true;
-                btnStart.style.opacity = '0.7';
+                badge.textContent = '● live';
+                badge.style.background = '#e9f2ea';
+                badge.style.color = '#3e7a4e';
+                badge.style.borderColor = '#b6cfb5';
                 timer = setInterval(tick, 250);
             } catch (err) {
-                status.innerHTML = '<div class="t" style="color:#fca5a5">Camera unavailable ('
-                    + err.name + '). Refresh and try again.</div>';
+                status.innerHTML = '<div class="note">Camera unavailable (' + err.name
+                    + '). Check permissions and try again.</div>';
             }
         };
         btnUndo.onclick = () => send('action:undo');
@@ -1458,10 +1608,6 @@ function liveInterpreter() {
             resolve('done');
         };
 
-        row.append(btnStart, btnUndo, btnClear, btnDone);
-        wrap.append(title, sub, video, status, row);
-        document.body.appendChild(wrap);
-        try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
         const grow = setInterval(() => {
             try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
         }, 1000);
@@ -1471,17 +1617,26 @@ function liveInterpreter() {
 
 
 def interpreter_final(sentence, frames):
-    chips = "".join(f'<span class="ch">{ch}</span>' for ch in sentence)
-    text = " ".join(sentence) if sentence else "—"
+    chips = "".join(chip_html(ch) for ch in sentence)
+    text = sentence_text(sentence)
     html = f"""
 <style>{UI_CSS}</style>
-<div class="slapp">
-  <div class="big">Done signing — {frames} frames, {len(sentence)} signs</div>
-  <div class="sent">{chips or '(empty sentence)'}</div>
-  <textarea class="ta" id="sent-text" readonly rows="2">{text}</textarea>
-  <button class="cp" onclick="copySent()">Copy sentence</button>
-  <div class="t">Tip: change STABILITY at the top of this cell and re-run to
-  make the rule stricter (fewer accidental letters) or looser (faster).</div>
+<div class="liv">
+  <div class="liv-head">
+    <div>
+      <div class="t1">Done signing</div>
+      <div class="t2">{frames} frames · {len(sentence)} signs</div>
+    </div>
+    <div class="liv-badge">finished</div>
+  </div>
+  <div class="liv-body">
+    <div class="liv-panel" style="flex:1 1 100%;min-width:100%;">
+      <div class="k">Your sentence</div>
+      <div class="sent">{chips or '<div class="empty">(empty sentence)</div>'}</div>
+      <textarea class="ta" id="sent-text" readonly rows="2">{text or "—"}</textarea>
+      <button class="cp" onclick="copySent()">Copy sentence</button>
+    </div>
+  </div>
 </div>"""
 
     # The copy button's JavaScript — kept OUTSIDE the f-string because
@@ -1565,10 +1720,17 @@ def interpreter():
 
             commit = None
             if stable_count >= threshold and prediction != last_committed:
-                sentence.append(prediction)   # hold was steady → add the sign
+                token, action = sign_token(prediction)
+                if action == "backspace":
+                    if sentence:
+                        sentence.pop()
+                    commit = "backspace"
+                elif action == "add":
+                    sentence.append(token)
+                    commit = "space" if token == " " else token
+                # action == "ignore" (NOTHING): don't commit anything
                 last_committed = prediction
                 stable_label, stable_count = None, 0
-                commit = prediction
 
             return live_status_html(sentence, prediction, confidence,
                                     stable_count, threshold, commit, frames)
@@ -1578,7 +1740,7 @@ def interpreter():
 
     if transport == "colab":
         # Colab: frames come in through a registered callback (the kernel
-        # keeps serving them while eval_js below blocks this cell).
+        # keeps serving them while eval_js below blocks).
         try:
             from google.colab import output as colab_output
             colab_output.register_callback(
@@ -1597,7 +1759,7 @@ def interpreter():
             return
         register(process_frame)
 
-    # Run the browser UI — this blocks until "🏁 Finish signing".
+    # Run the browser UI — this blocks until "Finish signing".
     display(Javascript(LIVE_JS.replace("__TRANSPORT__", json.dumps(transport))))
     try:
         eval_js("liveInterpreter()")
@@ -1620,21 +1782,21 @@ function networkSettings() {
     return new Promise((resolve) => {
         const wrap = document.createElement('div');
         wrap.className = 'sl-ui';
-        wrap.style.cssText = 'font-family:system-ui,sans-serif;max-width:520px;';
+        wrap.style.cssText = 'max-width:520px;';
         const title = document.createElement('div');
         title.innerHTML = '<b>Network settings</b>';
-        title.style.cssText = 'font-size:16px;font-weight:700;color:#111;margin-bottom:4px;';
+        title.style.cssText = 'font-size:17px;font-weight:700;color:var(--text);margin-bottom:4px;';
         const sub = document.createElement('div');
-        sub.textContent = '63 inputs → your hidden layers → one output per sign. '
-            + 'Pick a preset or type your own sizes.';
-        sub.style.cssText = 'font-size:12px;color:#666;margin-bottom:14px;';
+        sub.textContent = '63 inputs → your hidden layers → one output per sign. Pick a preset or type your own.';
+        sub.className = 'hint';
+        sub.style.cssText = 'margin-bottom:16px;';
 
         const lbl1 = document.createElement('div');
-        lbl1.textContent = '1) Preset (or leave on Custom and type below)';
-        lbl1.style.cssText = 'font-size:12px;font-weight:600;color:#333;margin-bottom:4px;';
+        lbl1.textContent = '1 · Preset';
+        lbl1.className = 'label';
         const preset = document.createElement('select');
-        preset.style.cssText = 'width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;'
-            + 'margin-bottom:12px;box-sizing:border-box;';
+        preset.className = 'field';
+        preset.style.cssText = 'margin-bottom:14px;';
         const presets = [
             { name: 'Small — 1 layer [64]', layers: '64' },
             { name: 'Medium — 2 layers [128, 64]', layers: '128, 64' },
@@ -1651,31 +1813,30 @@ function networkSettings() {
         preset.value = '__CURRENT__';
 
         const lbl2 = document.createElement('div');
-        lbl2.textContent = '2) Hidden layers & neurons (comma-separated, one number per layer)';
-        lbl2.style.cssText = 'font-size:12px;font-weight:600;color:#333;margin-bottom:4px;';
+        lbl2.textContent = '2 · Hidden layers & neurons (comma-separated)';
+        lbl2.className = 'label';
         const layersInput = document.createElement('input');
         layersInput.value = __CURRENT_ARCH__;
-        layersInput.style.cssText = 'width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;'
-            + 'box-sizing:border-box;font-family:ui-monospace,monospace;margin-bottom:12px;';
+        layersInput.className = 'field mono';
+        layersInput.style.cssText = 'margin-bottom:14px;';
         preset.onchange = () => {
             if (preset.value !== '__CURRENT__') { layersInput.value = preset.value; }
         };
 
         const lbl3 = document.createElement('div');
-        lbl3.textContent = '3) Training settings (optional tweaks)';
-        lbl3.style.cssText = 'font-size:12px;font-weight:600;color:#333;margin-bottom:6px;';
+        lbl3.textContent = '3 · Training settings';
+        lbl3.className = 'label';
         const grid = document.createElement('div');
-        grid.style.cssText = 'display:flex;gap:10px;';
+        grid.style.cssText = 'display:flex;gap:10px;margin-bottom:4px;';
         const mkField = (label, val) => {
             const box = document.createElement('div');
             box.style.cssText = 'flex:1;';
             const lab = document.createElement('div');
             lab.textContent = label;
-            lab.style.cssText = 'font-size:11px;color:#666;margin-bottom:4px;';
+            lab.className = 'label';
             const inp = document.createElement('input');
             inp.value = val;
-            inp.style.cssText = 'width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;'
-                + 'box-sizing:border-box;font-family:ui-monospace,monospace;';
+            inp.className = 'field mono';
             box.append(lab, inp);
             return { box: box, input: inp };
         };
@@ -1686,16 +1847,14 @@ function networkSettings() {
         const lrInput = lrField.input;
 
         const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;margin-top:16px;';
+        row.className = 'row';
+        row.style.cssText = 'margin-top:16px;';
         const save = document.createElement('button');
         save.textContent = 'Save settings';
-        save.style.cssText = 'font-size:14px;font-weight:600;padding:9px 18px;border:none;'
-            + 'border-radius:6px;background:#b4512b;color:#fff;cursor:pointer;';
-        save.className = 'sl-primary';  // stays warm in dark mode
+        save.className = 'btn primary';
         const cancel = document.createElement('button');
         cancel.textContent = 'Cancel';
-        cancel.style.cssText = 'font-size:14px;font-weight:600;padding:9px 18px;border:1px solid #999;'
-            + 'border-radius:8px;background:#f4f4f4;color:#333;cursor:pointer;';
+        cancel.className = 'btn';
         save.onclick = () => {
             wrap.remove();
             resolve({ layers: layersInput.value, max_iter: maxIterInput.value, lr: lrInput.value });
@@ -1748,13 +1907,13 @@ def network_settings():
 
     HIDDEN_LAYERS, MAX_ITER, LEARNING_RATE = new_layers, new_iter, new_lr
 
-    # Persist the choice so it survives re-running this cell and restarts
+    # Persist the choice so it survives re-running the app and restarts
     with open(SETTINGS_FILE, "w") as f:
         json.dump({"hidden_layers": HIDDEN_LAYERS, "max_iter": MAX_ITER,
                    "learning_rate": LEARNING_RATE}, f, indent=2)
 
     arch = " → ".join(str(h) for h in HIDDEN_LAYERS)
-    print(f"✅ Saved — architecture now: 63 → {arch} → signs")
+    print(f"Saved — architecture now: 63 → {arch} → signs")
     print(f"   max_iter = {MAX_ITER} · learning rate = {LEARNING_RATE}")
     print("   Now pick 'Train on my signs' or 'Train on Kaggle A–Z'.")
 
@@ -1765,24 +1924,24 @@ def download_model():
         print(f"No {MODEL_FILE} yet — train a model first from the menu.")
         return
     size_kb = os.path.getsize(MODEL_FILE) / 1024.0
-    print(f"📥 Sending {MODEL_FILE} ({size_kb:.0f} KB) to your computer...")
+    print(f"Sending {MODEL_FILE} ({size_kb:.0f} KB) to your computer...")
     print("A 'Downloading…' popup should appear at the top of the page — "
           "then check your Downloads folder.")
     try:
         files.download(MODEL_FILE)
-        print("✅ Sent! Saved to your computer's Downloads folder.")
+        print("Sent! Saved to your computer's Downloads folder.")
     except Exception as error:
         print("The auto-download didn't start:", error)
-        print("Instead, open the files panel (📁 icon on the left), "
+        print("Instead, open the files panel (folder icon on the left), "
               f"right-click {MODEL_FILE}, and pick 'Download'.")
 
 
 def export_torch_model(download=True):
     """Export the trained weights as a .pt file (PyTorch).
 
-    The .pt bundle is meant to be used OUTSIDE Colab — with the
-    run_asl_model.py script on your computer. It contains the
-    same weights as asl_model.pkl, plus the scaler and class names.
+    The .pt bundle is meant to be used with the run_asl_model.py
+    script on your computer. It contains the same weights as
+    asl_model.pkl, plus the scaler and class names.
     """
     global trained_model, trained_scaler, trained_classes
     if trained_model is None:
@@ -1856,14 +2015,14 @@ def export_torch_model(download=True):
         "state_dict": torch_mlp.state_dict(),
     }, TORCH_FILE)
 
-    print(f"🔥 Exported → {TORCH_FILE} "
+    print(f"Exported → {TORCH_FILE} "
           f"({os.path.getsize(TORCH_FILE) / 1024.0:.0f} KB) — "
           f"63 → {' → '.join(str(h) for h in hidden)} → "
           f"{len(sign_names)} signs")
     if download:
         try:
             files.download(TORCH_FILE)
-            print("📥 Sent to your computer — use run_asl_model.py with it.")
+            print("Sent to your computer — use run_asl_model.py with it.")
         except Exception:
             print("   (download didn't start — grab it from the files panel)")
 
@@ -1871,63 +2030,71 @@ def export_torch_model(download=True):
 # ==============================================================
 #  PART 13 — THE MAIN MENU
 # ==============================================================
+def _icon(inner):
+    """Wrap Feather-style icon markup in a stroke <svg> for the menu."""
+    return (f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+            f'stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
+            f'{inner}</svg>')
+
+
 MENU_ITEMS = [
     {"action": "record",
      "label": "Record my signs",
      "desc": f"Webcam samples for every sign in MY_SIGNS = {MY_SIGNS} → "
-             f"{MY_SIGNS_FILE}"},
+             f"{MY_SIGNS_FILE}",
+     "icon": _icon('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>')},
     {"action": "train_mine",
      "label": "Train on my signs",
-     "desc": f"MLP on {MY_SIGNS_FILE} (record some signs first)"},
+     "desc": f"MLP on {MY_SIGNS_FILE} (record some signs first)",
+     "icon": _icon('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>')},
     {"action": "train_folder",
      "label": "Train on a folder",
-     "desc": "Each subfolder is one sign (A/, 1/, hello/) → converts + trains"},
+     "desc": "Each subfolder is one sign (A/, 1/, hello/) → converts + trains",
+     "icon": _icon('<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>')},
     {"action": "train_kaggle",
      "label": "Train on Kaggle A–Z",
-     "desc": "Downloads the 26-letter ASL dataset and trains on it"},
+     "desc": "Downloads the 26-letter ASL dataset and trains on it",
+     "icon": _icon('<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>')},
     {"action": "settings",
      "label": "Network settings",
-     "desc": "Change hidden layers and neurons from a form"},
+     "desc": "Change hidden layers and neurons from a form",
+     "icon": _icon('<line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/>')},
     {"action": "download",
      "label": "Download my model",
-     "desc": f"Save the trained weights ({MODEL_FILE}) to your computer"},
+     "desc": f"Save the trained weights ({MODEL_FILE}) to your computer",
+     "icon": _icon('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>')},
     {"action": "export_pt",
      "label": "Export as .pt (PyTorch)",
-     "desc": "Export asl_model.pt to run the model locally (run_asl_model.py)"},
+     "desc": "Export asl_model.pt to run the model locally (run_asl_model.py)",
+     "icon": _icon('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>')},
     {"action": "live",
      "label": "Live interpreter",
-     "desc": f"Sign letters; each is added once held steady {STABILITY}×"},
+     "desc": f"Sign letters; each is added once held steady {STABILITY}×",
+     "icon": _icon('<path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>')},
 ]
 
 MENU_JS = r"""
 function mainMenu() {
     return new Promise((resolve) => {
         const wrap = document.createElement('div');
-        wrap.className = 'sl-ui';
-        wrap.style.cssText = 'font-family:system-ui,sans-serif;max-width:560px;';
-        const title = document.createElement('div');
-        title.textContent = 'Sign Language Trainer';
-        title.style.cssText = 'font-size:20px;font-weight:800;color:#2b251e;'
-            + 'letter-spacing:-0.2px;margin-bottom:2px;';
-        const subtitle = document.createElement('div');
-        subtitle.textContent = 'Train a model to read your hand signs, then sign a sentence.';
-        subtitle.style.cssText = 'font-size:13px;color:#71695c;margin-bottom:16px;';
-        wrap.append(title, subtitle);
-
+        wrap.className = 'sl-ui menu';
+        const head = document.createElement('div');
+        head.className = 'menu-head';
+        head.innerHTML = '<div class="t">What would you like to do?</div>'
+            + '<div class="s">Train a model on your hand signs, export it, or interpret live.</div>';
+        const grid = document.createElement('div');
+        grid.className = 'menu-grid';
         const items = __MENU__;
         for (const it of items) {
             const card = document.createElement('button');
-            card.style.cssText = 'display:block;width:100%;text-align:left;margin-bottom:8px;'
-                + 'padding:12px 14px;border:1px solid #e7e1d3;border-radius:8px;'
-                + 'background:#fff;cursor:pointer;transition:border-color .12s,background .12s;';
-            card.onmouseenter = () => { card.style.borderColor = '#b4512b'; card.style.background = '#fbf9f5'; };
-            card.onmouseleave = () => { card.style.borderColor = '#e7e1d3'; card.style.background = '#fff'; };
-            card.innerHTML = '<div style="font-size:14px;font-weight:700;color:#2b251e">'
-                + it.label + '</div>'
-                + '<div style="font-size:12px;color:#71695c;margin-top:2px">' + it.desc + '</div>';
+            card.className = 'menu-card';
+            card.innerHTML = '<div class="ic">' + it.icon + '</div>'
+                + '<div><div class="l">' + it.label + '</div>'
+                + '<div class="d">' + it.desc + '</div></div>';
             card.onclick = () => { wrap.remove(); resolve(it.action); };
-            wrap.appendChild(card);
+            grid.appendChild(card);
         }
+        wrap.append(head, grid);
         document.body.appendChild(wrap);
         try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
     });
@@ -1948,7 +2115,7 @@ try:
     choice = main_menu()
 except Exception as error:
     print("The menu couldn't load:", error)
-    print("Re-run this cell to try again.")
+    print("Re-run the app to try again.")
     choice = ""
 
 if choice == "record":
@@ -1968,4 +2135,4 @@ elif choice == "export_pt":
 elif choice == "live":
     interpreter()
 else:
-    print("Re-run this cell to open the menu.")
+    print("Re-run the app to open the menu.")

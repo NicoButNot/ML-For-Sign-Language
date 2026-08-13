@@ -3,9 +3,9 @@
 run_asl_model.py — run your trained sign-language model (.pt) on your computer.
 ================================================================================
 
-The .pt file comes from the Colab trainer: run the TRAIN cell (PART A), then
-pick "📦 Export as .pt (PyTorch)" (or it's exported automatically after every
-training run) and it downloads to your Downloads folder.
+The .pt file comes from the trainer: open run_trainer_locally.py, pick
+"Export as .pt (PyTorch)" (it's also exported automatically after every
+training run), and it lands next to this script.
 
 This script rebuilds the exact same neural net from those weights and runs it
 LIVE on your webcam — the same 63 hand-landmark numbers, the same scaler, the
@@ -63,26 +63,26 @@ TASK_URL = ("https://storage.googleapis.com/mediapipe-models/"
 def ensure_task_file():
     """Download hand_landmarker.task once; reuse the cached copy after that."""
     if os.path.exists(TASK_FILE) and os.path.getsize(TASK_FILE) > 0:
-        print(f"✅ MediaPipe model cached ({TASK_FILE}) — reusing it.")
+        print(f"MediaPipe model cached ({TASK_FILE}) — reusing it.")
         return
-    print("⬇️ Downloading the MediaPipe hand model (only needed once)...")
+    print("Downloading the MediaPipe hand model (only needed once)...")
     urllib.request.urlretrieve(TASK_URL, TASK_FILE)
-    print(f"✅ Downloaded → {TASK_FILE} (cached for next time)")
+    print(f"Downloaded → {TASK_FILE} (cached for next time)")
 
 
 # ==============================================================
 #  LOAD THE .pt BUNDLE
 # ==============================================================
 def load_bundle(path):
-    """Load the .pt exported by the Colab trainer.
+    """Load the .pt exported by the trainer.
 
     Returns (torch_model, meta) where meta has the classes, scaler
     mean/scale, and the final-layer activation type.
     """
     if not os.path.exists(path):
         sys.exit(f"'{path}' not found.\n"
-                 f"Export it from Colab first: TRAIN cell → "
-                 f"📦 Export as .pt (PyTorch), then put the file here.")
+                 f"Export it first: open run_trainer_locally.py → "
+                 f"'Export as .pt (PyTorch)', then put the file here.")
     try:
         data = torch.load(path, map_location="cpu", weights_only=False)
     except TypeError:  # very old torch without the weights_only kwarg
@@ -90,7 +90,7 @@ def load_bundle(path):
 
     if "state_dict" not in data:
         sys.exit(f"'{path}' doesn't look like the exported bundle.\n"
-                 f"Re-export it from Colab with 📦 Export as .pt (PyTorch) — "
+                 f"Re-export it with 'Export as .pt (PyTorch)' — "
                  f"a raw sklearn .pkl won't work here.")
 
     hidden = list(data["hidden_layers"])
@@ -100,7 +100,7 @@ def load_bundle(path):
     # bundle stores the real output count, so we rebuild it exactly.
     n_output = int(data.get("n_output", len(classes)))
 
-    # Rebuild the same architecture the Colab trainer used:
+    # Rebuild the same architecture the trainer used:
     #   63 inputs -> hidden layers -> outputs
     layers, in_features = [], 63
     for h in hidden:
@@ -147,7 +147,7 @@ def predict(model, meta, features):
 
 
 # ==============================================================
-#  MEDIAPIPE HAND DETECTION (same math as the Colab trainer)
+#  MEDIAPIPE HAND DETECTION (same math as the trainer)
 # ==============================================================
 def make_landmarker():
     BaseOptions = mp.tasks.BaseOptions
@@ -203,6 +203,22 @@ def detect_hand(landmarker, frame_bgr):
 # ==============================================================
 #  LIVE WEBCAM MODE
 # ==============================================================
+def sign_token(prediction):
+    """What a committed prediction means in the sentence:
+      - SPACE -> a real space " "
+      - DEL / DELETE -> backspace (remove the last sign)
+      - NOTHING -> ignore (neutral / resting sign)
+      - anything else -> the letter itself"""
+    kind = (prediction or "").strip().upper()
+    if kind == "SPACE":
+        return " ", "add"
+    if kind in ("DEL", "DELETE"):
+        return None, "backspace"
+    if kind == "NOTHING":
+        return None, "ignore"
+    return prediction, "add"
+
+
 def draw_frame(frame, result, prediction, confidence,
                sentence, stable_label, stable_count, threshold,
                frames, latency_ms):
@@ -227,7 +243,7 @@ def draw_frame(frame, result, prediction, confidence,
                 (139, 148, 163), 1, cv2.LINE_AA)
 
     # Bottom sentence bar
-    text = " ".join(sentence) if sentence else "(sentence empty — hold a sign steady)"
+    text = "".join(sentence) if sentence else "(sentence empty — hold a sign steady)"
     bar_h = 70
     cv2.rectangle(frame, (0, h - bar_h), (w, h), (13, 17, 23), -1)
     cv2.putText(frame, text, (14, h - 40), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
@@ -270,6 +286,7 @@ def run_webcam(model, meta, stability, camera_index):
         if result is None:
             prediction, confidence = "—", 0.0
             stable_label, stable_count = None, 0
+            last_committed = None   # hand left → the same sign can be signed again
         else:
             prediction, confidence = predict(model, meta, result["features"])
             # The stability rule: keep counting while the prediction holds
@@ -278,7 +295,13 @@ def run_webcam(model, meta, stability, camera_index):
             else:
                 stable_label, stable_count = prediction, 1
             if stable_count >= stability and prediction != last_committed:
-                sentence.append(prediction)   # held steady → add the sign
+                token, action = sign_token(prediction)
+                if action == "backspace":
+                    if sentence:
+                        sentence.pop()
+                elif action == "add":
+                    sentence.append(token)
+                # action == "ignore" (NOTHING) → don't commit anything
                 last_committed = prediction
                 stable_label, stable_count = None, 0
 
@@ -299,8 +322,8 @@ def run_webcam(model, meta, stability, camera_index):
 
     cap.release()
     cv2.destroyAllWindows()
-    print(f"\n🏁 Done — {frames} frames, sentence: "
-          f"{' '.join(sentence) if sentence else '(empty)'}")
+    print(f"\nDone — {frames} frames, sentence: "
+          f"{''.join(sentence) if sentence else '(empty)'}")
 
 
 # ==============================================================
@@ -322,7 +345,7 @@ def run_photo(model, meta, photo_path, show):
         return
 
     prediction, confidence = predict(model, meta, result["features"])
-    print(f"🤟 Detected: {result['handedness']} hand "
+    print(f"Detected: {result['handedness']} hand "
           f"({result['confidence']:.0%} detection confidence)")
     print(f"🎯 Prediction: {prediction}  ({confidence:.0%})")
 
@@ -343,7 +366,7 @@ def main():
         description="Run your trained sign-language model (.pt) on your "
                     "computer — live webcam or single photo.")
     parser.add_argument("--model", default="asl_model.pt",
-                        help="the .pt file exported from Colab "
+                        help="the .pt file exported by the trainer "
                              "(default: asl_model.pt)")
     parser.add_argument("--photo", default=None,
                         help="classify a single photo instead of the webcam")

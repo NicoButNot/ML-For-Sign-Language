@@ -1,29 +1,29 @@
 #!/usr/bin/env python3
 """
-run_trainer_locally.py — run the FULL Sign Language Trainer on your computer.
+run_trainer_locally.py — the Sign Language Trainer, running on your computer.
 ==============================================================================
 
-Same code, same menu, same HTML UI as the Colab cells — no Colab needed.
-It starts a tiny local web server and opens your browser; the browser is the
-"screen" (menu buttons, webcam capture, network-settings form, live
-interpreter all render there), and training output prints in this terminal.
+This is the whole app: record signs from your webcam, train a small neural
+network on the hand landmarks, export the weights, and interpret live. It
+starts a tiny local web server and opens your browser — the browser is the
+"screen" (menu, webcam capture, network-settings form, and the live
+interpreter all render there), while training output prints in this terminal.
 
     # one time:
-    python3 -m venv signenv && source signenv/bin/activate
-    pip install torch mediapipe opencv-python-headless kagglehub joblib \
-                scikit-learn pandas matplotlib
+    python3 -m venv .venv && source .venv/bin/activate
+    pip install torch mediapipe opencv-python joblib scikit-learn pandas matplotlib
 
     # every time:
-    source signenv/bin/activate
+    source .venv/bin/activate
     python run_trainer_locally.py
 
-Then click options in the browser. Folder paths get typed in THIS terminal.
-Ctrl+C stops the server.
+Then click through the menu in the browser. Folder paths get typed in THIS
+terminal. Ctrl+C stops the server.
 
-How it works: the Colab cells talk to the browser through google.colab's
-eval_js/files APIs. This script replaces those APIs with a local web server
-(the "bridge") that does the same thing — the trainer code itself runs
-unchanged.
+How it works: sign_trainer.py talks to the browser through a small
+"bridge" API that mirrors what a Colab kernel provides (eval_js, files,
+frame streaming), so the trainer logic stays in one place and runs here
+without any Colab.
 """
 
 import base64
@@ -45,7 +45,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE)          # model/data files land in this folder
-TRAINER_FILE = os.path.join(HERE, "sign_trainer_cell.py")
+TRAINER_FILE = os.path.join(HERE, "sign_trainer.py")
 
 # ==============================================================
 #  1. FAKE google.colab + IPython.display
@@ -147,7 +147,7 @@ class Bridge:
             data = f.read()
         with open(dst, "wb") as f:
             f.write(data)
-        print(f"📥 Saved a copy to {os.path.abspath(dst)}")
+        print(f"Saved a copy to {os.path.abspath(dst)}")
         data_url = ("data:application/octet-stream;base64,"
                     + base64.b64encode(data).decode())
         self._submit({"type": "download", "name": name, "dataUrl": data_url})
@@ -221,15 +221,66 @@ PAGE_HTML = """<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>🤟 Sign Language Trainer — running locally</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign Language Trainer</title>
 <style>
-  body { background:#f6f4ef; color:#2b251e; font-family:system-ui,sans-serif;
-         margin:0; padding:16px; }
-  #out { max-width: 720px; margin: 0 auto; }
+  :root{
+    --bg:#f7f7f6; --surface:#ffffff; --surface-2:#fafaf9;
+    --border:#e7e5e4; --border-strong:#d6d3d1;
+    --text:#1c1917; --text-2:#78716c; --text-3:#a8a29e;
+    --accent:#059669; --accent-hover:#047857;
+    --accent-soft:#ecfdf5; --accent-border:#a7f3d0;
+    --danger:#dc2626; --danger-soft:#fef2f2;
+    --success:#16a34a; --success-soft:#f0fdf4;
+    --radius:12px; --radius-sm:8px;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.05);
+    --shadow:0 1px 2px rgba(0,0,0,.04),0 10px 28px rgba(0,0,0,.07);
+    --font:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Inter,Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#0c0c0e; --surface:#17171a; --surface-2:#1c1c1f;
+      --border:#26262b; --border-strong:#3f3f46;
+      --text:#f4f4f5; --text-2:#a1a1aa; --text-3:#71717a;
+      --accent:#34d399; --accent-hover:#6ee7b7;
+      --accent-soft:rgba(52,211,153,.12); --accent-border:rgba(52,211,153,.35);
+      --danger:#f87171; --danger-soft:rgba(248,113,113,.12);
+      --success:#4ade80; --success-soft:rgba(74,222,128,.12);
+      --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.5);
+    }
+  }
+  *{box-sizing:border-box;}
+  body{ background:var(--bg); color:var(--text); font-family:var(--font);
+        margin:0; min-height:100vh; -webkit-font-smoothing:antialiased; }
+  .shell{ max-width:760px; margin:0 auto; padding:34px 20px 72px; }
+  .shell header{ display:flex; align-items:center; gap:12px; margin-bottom:24px; }
+  .shell header .logo{ width:36px; height:36px; border-radius:9px; flex-shrink:0;
+      background:var(--accent); color:#fff; display:grid; place-items:center; }
+  .shell header .logo svg{ width:19px; height:19px; }
+  .shell header .name{ font-size:15px; font-weight:700; letter-spacing:-.01em; }
+  .shell header .tag{ font-size:12.5px; color:var(--text-2); margin-top:2px; }
+  .shell footer{ margin-top:40px; padding-top:16px; border-top:1px solid var(--border);
+      font-size:12px; color:var(--text-3); }
 </style>
 </head>
 <body>
-  <div id="out"></div>
+  <div class="shell">
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12h4l2-7 4 14 2-7h6"/>
+        </svg>
+      </div>
+      <div>
+        <div class="name">Sign Language Trainer</div>
+        <div class="tag">Train &middot; Export &middot; Interpret &mdash; all on your machine</div>
+      </div>
+    </header>
+    <div id="out"></div>
+    <footer>Output appears above &middot; training progress prints in the terminal.</footer>
+  </div>
   <script src="/bridge.js"></script>
 </body>
 </html>
@@ -405,7 +456,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 # ==============================================================
-#  4. LOAD THE TRAINER (the actual Colab cell code, unchanged)
+#  4. LOAD THE TRAINER (sign_trainer.py, unchanged)
 # ==============================================================
 
 def terminal_input(prompt=""):
@@ -416,15 +467,14 @@ def terminal_input(prompt=""):
 def folder_input(prompt=""):
     """Local replacement for the trainer's folder prompt.
 
-    In Colab the flow is "type a path OR press Enter to upload a ZIP".
-    Locally the folder is already on this computer, so pressing Enter
-    (which would trigger the browser ZIP upload) makes no sense — we
-    just ask for the folder path and keep asking until we get one.
+    The folder is already on this computer, so pressing Enter (which
+    would trigger the browser ZIP upload) makes no sense — we just ask
+    for the folder path and keep asking until we get one.
     """
     if "folder's path" not in prompt:
         return terminal_input(prompt)
     print()
-    print("📁 Locally the folder is on this computer — no upload needed.")
+    print("Locally the folder is on this computer — no upload needed.")
     print("   Just type the FULL path to the folder (one subfolder per sign):")
     print("   e.g. /Users/you/Downloads/asl_combined_sample")
     while True:
@@ -483,13 +533,13 @@ def main():
     url = f"http://127.0.0.1:{port}"
 
     print("=" * 62)
-    print("🤟  SIGN LANGUAGE TRAINER — running locally")
+    print("SIGN LANGUAGE TRAINER — running locally")
     print(f"    Open your browser:  {url}")
-    print("    (opening it for you now…)")
-    print("    • menu buttons / webcam / forms live in the browser")
-    print("    • training output prints in THIS terminal")
-    print("    • type folder paths in this terminal when asked")
-    print("    • Ctrl+C quits")
+    print("    (opening it for you now...)")
+    print("    - menu buttons / webcam / forms live in the browser")
+    print("    - training output prints in THIS terminal")
+    print("    - type folder paths in this terminal when asked")
+    print("    - Ctrl+C quits")
     print("=" * 62)
     webbrowser.open(url)
 
@@ -497,7 +547,7 @@ def main():
         ns = load_trainer()   # builds the MediaPipe landmarker (a few seconds)
         run_menu(ns)
     except KeyboardInterrupt:
-        print("\nBye! 👋")
+        print("\nBye!")
     finally:
         server.shutdown()
 
