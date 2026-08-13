@@ -203,6 +203,22 @@ def detect_hand(landmarker, frame_bgr):
 # ==============================================================
 #  LIVE WEBCAM MODE
 # ==============================================================
+def sign_token(prediction):
+    """What a committed prediction means in the sentence:
+      - SPACE -> a real space " "
+      - DEL / DELETE -> backspace (remove the last sign)
+      - NOTHING -> ignore (neutral / resting sign)
+      - anything else -> the letter itself"""
+    kind = (prediction or "").strip().upper()
+    if kind == "SPACE":
+        return " ", "add"
+    if kind in ("DEL", "DELETE"):
+        return None, "backspace"
+    if kind == "NOTHING":
+        return None, "ignore"
+    return prediction, "add"
+
+
 def draw_frame(frame, result, prediction, confidence,
                sentence, stable_label, stable_count, threshold,
                frames, latency_ms):
@@ -227,7 +243,7 @@ def draw_frame(frame, result, prediction, confidence,
                 (139, 148, 163), 1, cv2.LINE_AA)
 
     # Bottom sentence bar
-    text = " ".join(sentence) if sentence else "(sentence empty — hold a sign steady)"
+    text = "".join(sentence) if sentence else "(sentence empty — hold a sign steady)"
     bar_h = 70
     cv2.rectangle(frame, (0, h - bar_h), (w, h), (13, 17, 23), -1)
     cv2.putText(frame, text, (14, h - 40), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
@@ -270,6 +286,7 @@ def run_webcam(model, meta, stability, camera_index):
         if result is None:
             prediction, confidence = "—", 0.0
             stable_label, stable_count = None, 0
+            last_committed = None   # hand left → the same sign can be signed again
         else:
             prediction, confidence = predict(model, meta, result["features"])
             # The stability rule: keep counting while the prediction holds
@@ -278,7 +295,13 @@ def run_webcam(model, meta, stability, camera_index):
             else:
                 stable_label, stable_count = prediction, 1
             if stable_count >= stability and prediction != last_committed:
-                sentence.append(prediction)   # held steady → add the sign
+                token, action = sign_token(prediction)
+                if action == "backspace":
+                    if sentence:
+                        sentence.pop()
+                elif action == "add":
+                    sentence.append(token)
+                # action == "ignore" (NOTHING) → don't commit anything
                 last_committed = prediction
                 stable_label, stable_count = None, 0
 
@@ -300,7 +323,7 @@ def run_webcam(model, meta, stability, camera_index):
     cap.release()
     cv2.destroyAllWindows()
     print(f"\n🏁 Done — {frames} frames, sentence: "
-          f"{' '.join(sentence) if sentence else '(empty)'}")
+          f"{''.join(sentence) if sentence else '(empty)'}")
 
 
 # ==============================================================

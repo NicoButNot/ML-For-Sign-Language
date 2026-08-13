@@ -384,6 +384,18 @@ UI_DARK_CSS = """
   .slapp .pill{background:#2b251d !important;border-color:#3a342a !important;color:#e9e3d6 !important;}
   .slapp .dot{background:#3a342a !important;}
   .slapp .ta{background:#171310 !important;color:#e9e3d6 !important;border-color:#3a342a !important;}
+  .liv{background:#241f18 !important;border-color:#3a342a !important;}
+  .liv .liv-head,.liv .liv-bar{background:#211c15 !important;border-color:#3a342a !important;}
+  .liv .t1{color:#e9e3d6 !important;}
+  .liv .t2,.liv .cam-hint,.liv .empty,.liv .preview,.liv .steady{color:#a79c89 !important;}
+  .liv .k{color:#8b8374 !important;}
+  .liv .liv-btn{background:#2b251d !important;border-color:#3a342a !important;color:#e9e3d6 !important;}
+  .liv .liv-btn.primary{background:#b4512b !important;border-color:#b4512b !important;color:#fff !important;}
+  .liv .ch{background:#2b251d !important;border-color:#3a342a !important;color:#e9e3d6 !important;}
+  .liv .ch.sp{background:#2b251d !important;color:#a79c89 !important;}
+  .liv .cur-sign{color:#e9e3d6 !important;}
+  .liv .dot{background:#3a342a !important;}
+  .liv .ta{background:#171310 !important;color:#e9e3d6 !important;border-color:#3a342a !important;}
 }
 """
 
@@ -558,6 +570,60 @@ UI_CSS = """
 .slapp .cp{background:#b4512b;color:#fff;border:none;
   border-radius:6px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;margin-top:10px;}
 .slapp .cp:hover{background:#9c4223;}
+
+/* ============================================================
+   Live interpreter — app-style panel (header / video / sentence / bar)
+   ============================================================ */
+.liv{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;
+  background:#fff;border:1px solid #e7e1d3;border-radius:12px;max-width:760px;
+  margin:10px 0;overflow:hidden;box-shadow:0 1px 4px rgba(43,37,30,.07);}
+.liv .liv-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;
+  padding:14px 18px;background:#fbf9f5;border-bottom:1px solid #e7e1d3;}
+.liv .t1{font-size:16px;font-weight:800;color:#2b251e;letter-spacing:-.2px;}
+.liv .t2{font-size:12px;color:#71695c;margin-top:2px;}
+.liv .liv-badge{flex-shrink:0;font-size:11px;font-weight:700;padding:4px 10px;
+  border-radius:999px;background:#f3efe6;color:#8b8374;border:1px solid #e0d9c8;white-space:nowrap;}
+.liv .liv-body{display:flex;gap:16px;padding:16px 18px;flex-wrap:wrap;}
+.liv .liv-video{flex:1 1 240px;min-width:240px;}
+.liv .liv-video video{width:100%;border-radius:10px;background:#14110d;display:none;
+  aspect-ratio:4/3;object-fit:cover;}
+.liv .cam-hint{font-size:11px;color:#8b8374;margin-top:6px;text-align:center;}
+.liv .liv-panel{flex:1 1 240px;min-width:240px;}
+.liv .liv-bar{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;
+  border-top:1px solid #e7e1d3;background:#fbf9f5;}
+.liv .liv-btn{font-size:13px;font-weight:600;padding:9px 14px;border-radius:6px;
+  cursor:pointer;border:1px solid #d9d2c3;background:#fff;color:#2b251e;}
+.liv .liv-btn:hover{background:#f3efe6;border-color:#c4bba6;}
+.liv .liv-btn.primary{background:#b4512b;border-color:#b4512b;color:#fff;}
+.liv .liv-btn.primary:hover{background:#9c4223;}
+.liv .liv-btn:disabled{opacity:.55;cursor:default;}
+.liv .k{font-size:11px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;color:#8b8374;}
+.liv .row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}
+.liv .preview{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#71695c;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.liv .sent{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0;min-height:38px;align-items:center;}
+.liv .ch{background:#fff;border:1px solid #d9d2c3;border-radius:6px;padding:4px 12px;
+  font-size:22px;font-weight:700;color:#2b251e;line-height:1.1;}
+.liv .ch.sp{background:#f3efe6;color:#8b8374;font-size:13px;padding:7px 9px;}
+.liv .ch.new{background:#e9f2ea;border-color:#b6cfb5;color:#3e7a4e;}
+.liv .empty{font-size:13px;color:#8b8374;}
+.liv .cur{display:flex;align-items:center;gap:8px;}
+.liv .cur.none{font-size:13px;color:#8b8374;}
+.liv .cur-sign{font-size:26px;font-weight:800;color:#2b251e;line-height:1;}
+.liv .cur-conf{font-size:11px;font-weight:700;color:#3e7a4e;background:#e9f2ea;
+  border-radius:999px;padding:2px 8px;}
+.liv .steady{display:flex;align-items:center;gap:4px;font-size:12px;color:#71695c;margin-top:6px;}
+.liv .dot{width:10px;height:10px;border-radius:50%;background:#e0dacb;display:inline-block;}
+.liv .dot.on{background:#b4512b;}
+.liv .commit{font-size:12px;font-weight:700;color:#3e7a4e;margin-top:8px;}
+.liv .commit.del{color:#a23c2e;}
+.liv .note{font-size:12px;color:#a23c2e;margin-top:8px;}
+.liv .ta{width:100%;background:#fff;color:#2b251e;border:1px solid #d9d2c3;border-radius:6px;
+  font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px;padding:8px;margin:8px 0;
+  resize:vertical;box-sizing:border-box;}
+.liv .cp{background:#b4512b;color:#fff;border:none;border-radius:6px;padding:8px 16px;
+  font-size:13px;font-weight:600;cursor:pointer;}
+.liv .cp:hover{background:#9c4223;}
 """
 
 NO_HAND_HTML = """
@@ -1309,32 +1375,83 @@ def stability_experiment(X_test, y_test, sign_names, thresholds=(1, 2, 3, 4, 5),
 #  comes back STABILITY times in a row — that's the "held steady"
 #  rule. Watch the caption build up word by word.
 # ==============================================================
+def _display_sign(prediction):
+    """Friendlier name for the special signs the model can output."""
+    kind = (prediction or "").strip().upper()
+    return {"SPACE": "space", "NOTHING": "resting",
+            "DEL": "delete", "DELETE": "delete"}.get(kind, prediction)
+
+
+def sign_token(prediction):
+    """What a committed prediction means in the sentence:
+      - SPACE          -> add a real space " "
+      - DEL / DELETE   -> backspace (remove the last sign)
+      - NOTHING        -> ignore (neutral / resting sign)
+      - anything else  -> the letter itself"""
+    kind = (prediction or "").strip().upper()
+    if kind == "SPACE":
+        return " ", "add"
+    if kind in ("DEL", "DELETE"):
+        return None, "backspace"
+    if kind == "NOTHING":
+        return None, "ignore"
+    return prediction, "add"
+
+
+def sentence_text(sentence):
+    """The committed signs as real text — spaces are actual spaces."""
+    return "".join(sentence)
+
+
+def chip_html(token, new=False):
+    """One sentence token as a chip. A real space renders as a visible
+    '␣' so you can see where the gaps are."""
+    glyph = "␣" if token == " " else token
+    cls = "ch sp" if token == " " else "ch"
+    if new:
+        cls += " new"
+    return f'<span class="{cls}">{glyph}</span>'
+
+
 def live_status_html(sentence, prediction, confidence,
                      stable_count, threshold, commit, frames, note=None):
-    """The status card for the LIVE interpreter — a small HTML fragment
-    (no <style>, that's already on the page) refreshed every frame."""
-    chips = ""
-    for i, ch in enumerate(sentence):
-        highlight = (commit is not None and i == len(sentence) - 1)
-        chips += f'<span class="ch {"new" if highlight else ""}">{ch}</span>'
+    """The LIVE interpreter's sentence panel — refreshed every frame.
+
+    `commit` is a human label for what just happened: None, the letter,
+    "space", or "backspace"."""
+    just_added = commit not in (None, "backspace")
+    chips = "".join(
+        chip_html(ch, new=(just_added and i == len(sentence) - 1))
+        for i, ch in enumerate(sentence)
+    )
+    preview = sentence_text(sentence)
     dots = "".join(
         f'<span class="dot {"on" if i < stable_count else ""}"></span>'
         for i in range(threshold)
     )
     if prediction is None:
-        seeing = '<span class="t">(no prediction yet)</span>'
+        seeing = '<div class="cur none">waiting for a sign…</div>'
     else:
-        seeing = (f'Seeing: <span class="pill">{prediction} · {confidence:.0%}</span>'
-                  f' &nbsp;steady {stable_count}/{threshold} {dots}')
-    commit_line = (f'<div class="t" style="color:#3e7a4e">✓ committed '
-                   f'<b>{commit}</b></div>' if commit else "")
-    note_line = f'<div class="t" style="color:#a23c2e">{note}</div>' if note else ""
-    empty = '<span class="t">(nothing yet — hold a sign steady)</span>'
-    return f"""
-<div class="slapp">
-  <div class="t">Your sentence · {len(sentence)} signs · {frames} frames</div>
+        seeing = (
+            f'<div class="cur"><span class="cur-sign">{_display_sign(prediction)}</span>'
+            f'<span class="cur-conf">{confidence:.0%}</span></div>'
+            f'<div class="steady">steady {stable_count}/{threshold} {dots}</div>'
+        )
+    if commit is None:
+        commit_line = ""
+    elif commit == "backspace":
+        commit_line = '<div class="commit del">⌫ removed the last sign</div>'
+    elif commit == "space":
+        commit_line = '<div class="commit">✓ added a space</div>'
+    else:
+        commit_line = f'<div class="commit">✓ added <b>{commit}</b></div>'
+    note_line = f'<div class="note">{note}</div>' if note else ""
+    empty = '<div class="empty">Hold a sign steady to add a letter.</div>'
+    return f"""<div class="liv-status">
+  <div class="row"><span class="k">Sentence · {frames} frames</span>
+    <span class="preview">{preview or "—"}</span></div>
   <div class="sent">{chips or empty}</div>
-  <div>{seeing}</div>
+  {seeing}
   {commit_line}
   {note_line}
 </div>"""
@@ -1362,42 +1479,59 @@ function liveInterpreter() {
     return new Promise((resolve) => {
         const TRANSPORT = __TRANSPORT__;
         const wrap = document.createElement('div');
-        wrap.className = 'sl-ui';
-        wrap.style.cssText = 'font-family:system-ui,sans-serif;max-width:640px;';
-        const title = document.createElement('div');
-        title.innerHTML = '<b>Live interpreter</b>';
-        title.style.cssText = 'font-size:16px;font-weight:700;margin-bottom:4px;';
-        const sub = document.createElement('div');
-        sub.textContent = 'No clicking: frames are checked automatically. A sign '
-            + 'commits once the SAME prediction comes back N times in a row. '
-            + 'Lower your hand to sign the same letter again (the two Ps in "apple").';
-        sub.style.cssText = 'font-size:12px;color:#666;margin-bottom:8px;';
+        wrap.className = 'liv';
+
+        // Header bar: title + live status badge
+        const head = document.createElement('div');
+        head.className = 'liv-head';
+        const ht = document.createElement('div');
+        ht.innerHTML = '<div class="t1">Live interpreter</div>'
+            + '<div class="t2">Hold a sign steady to add it · lower your hand to repeat a letter</div>';
+        const badge = document.createElement('div');
+        badge.className = 'liv-badge';
+        badge.textContent = 'not started';
+        head.append(ht, badge);
+
+        // Body: camera feed on the left, sentence panel on the right
+        const body = document.createElement('div');
+        body.className = 'liv-body';
+
+        const videoCol = document.createElement('div');
+        videoCol.className = 'liv-video';
         const video = document.createElement('video');
-        video.style.cssText = 'display:none;max-width:480px;width:100%;'
-            + 'border-radius:10px;margin-top:6px;background:#000;';
         video.playsInline = true;
         video.muted = true;
+        const camHint = document.createElement('div');
+        camHint.className = 'cam-hint';
+        camHint.textContent = 'Your camera feed appears here.';
+        videoCol.append(video, camHint);
+
+        const panelCol = document.createElement('div');
+        panelCol.className = 'liv-panel';
         const status = document.createElement('div');
-        status.innerHTML = '<div class="t">Start the camera, then hold a sign steady.</div>';
-        const row = document.createElement('div');
-        row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;';
-        const btnStart = document.createElement('button');
-        btnStart.textContent = 'Start camera';
-        btnStart.className = 'sl-primary';
-        btnStart.style.cssText = 'font-size:14px;font-weight:600;padding:8px 16px;'
-            + 'border:none;border-radius:6px;background:#b4512b;color:#fff;cursor:pointer;';
-        const btnUndo = document.createElement('button');
-        btnUndo.textContent = 'Undo last';
-        btnUndo.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
-        const btnClear = document.createElement('button');
-        btnClear.textContent = 'Clear all';
-        btnClear.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
-        const btnDone = document.createElement('button');
-        btnDone.textContent = 'Finish signing';
-        btnDone.style.cssText = 'font-size:13px;font-weight:600;padding:8px 14px;'
-            + 'border:1px solid #d9d2c3;border-radius:6px;background:#fff;color:#2b251e;cursor:pointer;';
+        status.innerHTML = '<div class="empty">Start the camera, then hold a sign steady.</div>';
+        panelCol.append(status);
+
+        body.append(videoCol, panelCol);
+
+        // Control bar
+        const bar = document.createElement('div');
+        bar.className = 'liv-bar';
+        const mk = (text, cls) => {
+            const b = document.createElement('button');
+            b.textContent = text;
+            b.className = 'liv-btn ' + (cls || '');
+            return b;
+        };
+        const btnStart = mk('Start camera', 'primary');
+        const btnUndo = mk('Undo last');
+        const btnClear = mk('Clear all');
+        const btnDone = mk('Finish signing');
+        bar.append(btnStart, btnUndo, btnClear, btnDone);
+
+        wrap.append(head, body, bar);
+        document.body.appendChild(wrap);
+        try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
 
         let stream = null;
         let timer = null;
@@ -1437,14 +1571,18 @@ function liveInterpreter() {
                 stream = await navigator.mediaDevices.getUserMedia({ video: true });
                 video.srcObject = stream;
                 video.style.display = 'block';
+                camHint.textContent = '';
                 await video.play();
-                btnStart.textContent = '● Live — hold your sign';
+                btnStart.textContent = '● Live';
                 btnStart.disabled = true;
-                btnStart.style.opacity = '0.7';
+                badge.textContent = '● live';
+                badge.style.background = '#e9f2ea';
+                badge.style.color = '#3e7a4e';
+                badge.style.borderColor = '#b6cfb5';
                 timer = setInterval(tick, 250);
             } catch (err) {
-                status.innerHTML = '<div class="t" style="color:#fca5a5">Camera unavailable ('
-                    + err.name + '). Refresh and try again.</div>';
+                status.innerHTML = '<div class="note">Camera unavailable (' + err.name
+                    + '). Check permissions and try again.</div>';
             }
         };
         btnUndo.onclick = () => send('action:undo');
@@ -1458,10 +1596,6 @@ function liveInterpreter() {
             resolve('done');
         };
 
-        row.append(btnStart, btnUndo, btnClear, btnDone);
-        wrap.append(title, sub, video, status, row);
-        document.body.appendChild(wrap);
-        try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
         const grow = setInterval(() => {
             try { google.colab.output.setIframeHeight(document.documentElement.scrollHeight, true); } catch (e) {}
         }, 1000);
@@ -1471,17 +1605,26 @@ function liveInterpreter() {
 
 
 def interpreter_final(sentence, frames):
-    chips = "".join(f'<span class="ch">{ch}</span>' for ch in sentence)
-    text = " ".join(sentence) if sentence else "—"
+    chips = "".join(chip_html(ch) for ch in sentence)
+    text = sentence_text(sentence)
     html = f"""
 <style>{UI_CSS}</style>
-<div class="slapp">
-  <div class="big">Done signing — {frames} frames, {len(sentence)} signs</div>
-  <div class="sent">{chips or '(empty sentence)'}</div>
-  <textarea class="ta" id="sent-text" readonly rows="2">{text}</textarea>
-  <button class="cp" onclick="copySent()">Copy sentence</button>
-  <div class="t">Tip: change STABILITY at the top of this cell and re-run to
-  make the rule stricter (fewer accidental letters) or looser (faster).</div>
+<div class="liv">
+  <div class="liv-head">
+    <div>
+      <div class="t1">Done signing</div>
+      <div class="t2">{frames} frames · {len(sentence)} signs</div>
+    </div>
+    <div class="liv-badge">finished</div>
+  </div>
+  <div class="liv-body">
+    <div class="liv-panel" style="flex:1 1 100%;min-width:100%;">
+      <div class="k">Your sentence</div>
+      <div class="sent">{chips or '<div class="empty">(empty sentence)</div>'}</div>
+      <textarea class="ta" id="sent-text" readonly rows="2">{text or "—"}</textarea>
+      <button class="cp" onclick="copySent()">Copy sentence</button>
+    </div>
+  </div>
 </div>"""
 
     # The copy button's JavaScript — kept OUTSIDE the f-string because
@@ -1565,10 +1708,17 @@ def interpreter():
 
             commit = None
             if stable_count >= threshold and prediction != last_committed:
-                sentence.append(prediction)   # hold was steady → add the sign
+                token, action = sign_token(prediction)
+                if action == "backspace":
+                    if sentence:
+                        sentence.pop()
+                    commit = "backspace"
+                elif action == "add":
+                    sentence.append(token)
+                    commit = "space" if token == " " else token
+                # action == "ignore" (NOTHING): don't commit anything
                 last_committed = prediction
                 stable_label, stable_count = None, 0
-                commit = prediction
 
             return live_status_html(sentence, prediction, confidence,
                                     stable_count, threshold, commit, frames)

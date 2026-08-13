@@ -38,4 +38,6 @@ MediaPipe's HandLandmarker turns each frame into 63 numbers
 (21 landmarks × x, y, z). A small PyTorch MLP classifies each frame on
 its own — no CNN. A plain stability rule adds a sign to the sentence once
 the same prediction is held steady for a few frames in a row, so you sign
-letter by letter and watch the caption fill in.
+letter by letter and watch the caption fill in. Train `SPACE` to insert a
+space between words, `DEL` to delete the last letter, and `NOTHING` as a
+neutral/resting sign.
